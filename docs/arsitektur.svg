@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#111827">Marketplace UMKM Lokal (Kelompok D): klien hanya mengenal API Gateway</text>
+  <text x="40" y="76" font-size="15" fill="#4b5563">Biru = service yang diimplementasikan di Lab 08 (service-a, service-b) · abu-abu = service lain di rancangan kelompok</text>
+
+  <!-- clients -->
+  <g font-size="17" text-anchor="middle">
+    <rect x="200" y="110" width="220" height="56" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+    <text x="310" y="144" font-weight="600" fill="#111827">Pembeli &amp; Seller</text>
+    <rect x="490" y="110" width="220" height="56" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+    <text x="600" y="144" font-weight="600" fill="#111827">Partner UMKM</text>
+    <rect x="780" y="110" width="220" height="56" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+    <text x="890" y="144" font-weight="600" fill="#111827">Midtrans (webhook)</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="310" y1="166" x2="310" y2="226"/>
+    <line x1="600" y1="166" x2="600" y2="226"/>
+    <line x1="890" y1="166" x2="890" y2="226"/>
+  </g>
+  <g font-size="14" fill="#4b5563">
+    <text x="318" y="202">HTTP + JWT</text>
+    <text x="608" y="202">X-API-Key</text>
+    <text x="898" y="202">signature</text>
+  </g>
+
+  <!-- gateway -->
+  <rect x="120" y="230" width="960" height="100" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="600" y="268" font-size="22" font-weight="700" text-anchor="middle" fill="#78350f">API Gateway · satu alamat publik (:8080)</text>
+  <text x="600" y="298" font-size="16" text-anchor="middle" fill="#92400e">routing berdasarkan path · rate limit 20 req / 10 detik per IP (429) · cek X-API-Key (401) · 404 JSON</text>
+
+  <!-- arrows to services -->
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="230" y1="330" x2="230" y2="400"/>
+    <line x1="480" y1="330" x2="480" y2="400"/>
+    <line x1="730" y1="330" x2="730" y2="400"/>
+    <line x1="975" y1="330" x2="975" y2="400"/>
+  </g>
+  <g font-size="14" fill="#4b5563">
+    <text x="238" y="372">/auth/*</text>
+    <text x="488" y="372">/service-a/*</text>
+    <text x="738" y="372">/service-b/*</text>
+    <text x="983" y="372">/payment/*</text>
+  </g>
+
+  <!-- services -->
+  <g text-anchor="middle">
+    <rect x="130" y="404" width="200" height="86" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="230" y="440" font-size="18" font-weight="600" fill="#111827">Auth Service</text>
+    <text x="230" y="466" font-size="14" fill="#4b5563">OAuth2 · penerbit JWT</text>
+
+    <rect x="370" y="404" width="220" height="86" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="480" y="436" font-size="18" font-weight="600" fill="#1e3a8a">Catalog / Product</text>
+    <text x="480" y="460" font-size="14" fill="#1e40af">service-a · port 3000</text>
+    <text x="480" y="480" font-size="13" fill="#1e40af">(GraphQL di proyek akhir)</text>
+
+    <rect x="620" y="404" width="220" height="86" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="730" y="436" font-size="18" font-weight="600" fill="#1e3a8a">Order Service</text>
+    <text x="730" y="460" font-size="14" fill="#1e40af">service-b · port 3001</text>
+    <text x="730" y="480" font-size="13" fill="#1e40af">(REST, butuh X-API-Key)</text>
+
+    <rect x="870" y="404" width="210" height="86" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="975" y="440" font-size="18" font-weight="600" fill="#111827">Payment Service</text>
+    <text x="975" y="466" font-size="14" fill="#4b5563">REST + webhook</text>
+  </g>
+
+  <!-- queue -->
+  <rect x="690" y="550" width="320" height="64" rx="10" fill="#f3f4f6" stroke="#9ca3af" stroke-dasharray="6 4"/>
+  <text x="850" y="578" font-size="17" font-weight="600" text-anchor="middle" fill="#111827">Message Queue</text>
+  <text x="850" y="600" font-size="13" text-anchor="middle" fill="#4b5563">order.created · payment.succeeded (lab 10)</text>
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)">
+    <line x1="760" y1="490" x2="760" y2="548"/>
+    <line x1="950" y1="490" x2="950" y2="548"/>
+  </g>
+  <line x1="590" y1="447" x2="618" y2="447" stroke="#6b7280" stroke-width="2" marker-start="url(#arrow)"/>
+
+  <!-- database -->
+  <rect x="130" y="660" width="940" height="56" rx="10" fill="#ecfdf5" stroke="#059669"/>
+  <text x="600" y="694" font-size="17" font-weight="600" text-anchor="middle" fill="#065f46">Neon PostgreSQL · database per service</text>
+  <g stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="4 4">
+    <line x1="230" y1="490" x2="230" y2="660"/>
+    <line x1="480" y1="490" x2="480" y2="660"/>
+    <line x1="650" y1="490" x2="650" y2="660"/>
+    <line x1="1045" y1="490" x2="1045" y2="660"/>
+  </g>
+</svg>

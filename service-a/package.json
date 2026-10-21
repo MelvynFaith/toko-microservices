@@ -1,0 +1,16 @@
+{
+  "name": "service-a",
+  "version": "1.0.0",
+  "description": "product-service (service-a)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
