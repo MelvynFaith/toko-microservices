@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#111827">Toko setelah dipecah: dua service, masing-masing memiliki data sendiri</text>
+  <text x="40" y="76" font-size="15" fill="#4b5563">Kuning = gateway (Lab 08) · biru = service hasil pemecahan (Lab 09) · hijau = data milik satu service · semua data di memori proses</text>
+
+  <!-- client -->
+  <rect x="450" y="110" width="300" height="56" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+  <text x="600" y="144" font-size="17" font-weight="600" text-anchor="middle" fill="#111827">Klien (Postman / smoke-test.js)</text>
+  <line x1="600" y1="166" x2="600" y2="226" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="608" y="202" font-size="14" fill="#4b5563">HTTP · X-API-Key untuk /order-service</text>
+
+  <!-- gateway -->
+  <rect x="120" y="230" width="960" height="100" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="600" y="268" font-size="22" font-weight="700" text-anchor="middle" fill="#78350f">API Gateway · satu alamat publik (:8080)</text>
+  <text x="600" y="298" font-size="16" text-anchor="middle" fill="#92400e">routing berdasarkan path · rate limit 20 req / 10 detik per IP (429) · cek X-API-Key (401) · 404 JSON</text>
+
+  <!-- gateway to services -->
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="330" y1="330" x2="330" y2="410"/>
+    <line x1="870" y1="330" x2="870" y2="410"/>
+  </g>
+  <g font-size="14" fill="#4b5563">
+    <text x="338" y="376">/product-service/*</text>
+    <text x="878" y="376">/order-service/*</text>
+  </g>
+
+  <!-- services -->
+  <g text-anchor="middle">
+    <rect x="180" y="414" width="300" height="104" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="330" y="448" font-size="19" font-weight="700" fill="#1e3a8a">product-service</text>
+    <text x="330" y="472" font-size="14" fill="#1e40af">port 3000</text>
+    <text x="330" y="492" font-size="13" fill="#1e40af">GET /products · GET /products/:id</text>
+    <text x="330" y="508" font-size="13" fill="#1e40af">POST /products/:id/reserve</text>
+
+    <rect x="720" y="414" width="300" height="104" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="870" y="448" font-size="19" font-weight="700" fill="#1e3a8a">order-service</text>
+    <text x="870" y="472" font-size="14" fill="#1e40af">port 3001</text>
+    <text x="870" y="492" font-size="13" fill="#1e40af">GET /orders · POST /orders</text>
+  </g>
+
+  <!-- inter-service call -->
+  <line x1="720" y1="462" x2="482" y2="462" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrowBlue)"/>
+  <g font-size="14" text-anchor="middle" fill="#1e40af">
+    <text x="601" y="448" font-weight="600">POST /products/:id/reserve</text>
+    <text x="601" y="486" font-size="13">HTTP · timeout 2 detik · gagal → 503</text>
+  </g>
+
+  <!-- data owned by each service -->
+  <g stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="4 4">
+    <line x1="330" y1="518" x2="330" y2="570"/>
+    <line x1="870" y1="518" x2="870" y2="570"/>
+  </g>
+  <g text-anchor="middle">
+    <rect x="180" y="570" width="300" height="64" rx="10" fill="#ecfdf5" stroke="#059669"/>
+    <text x="330" y="598" font-size="17" font-weight="600" fill="#065f46">data: products</text>
+    <text x="330" y="620" font-size="13" fill="#065f46">stok hanya diubah oleh product-service</text>
+
+    <rect x="720" y="570" width="300" height="64" rx="10" fill="#ecfdf5" stroke="#059669"/>
+    <text x="870" y="598" font-size="17" font-weight="600" fill="#065f46">data: orders</text>
+    <text x="870" y="620" font-size="13" fill="#065f46">menyimpan salinan nama &amp; total saat transaksi</text>
+  </g>
+
+  <!-- rules -->
+  <rect x="120" y="670" width="960" height="64" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+  <g font-size="15" fill="#374151">
+    <text x="140" y="696"><tspan font-weight="600">Aturan:</tspan> order-service tidak membaca data produk secara langsung; ia bertanya lewat API product-service.</text>
+    <text x="140" y="720"><tspan font-weight="600">Saat product-service mati:</tspan> POST /orders → 503 dengan pesan jelas · GET /orders tetap 200.</text>
+  </g>
+</svg>

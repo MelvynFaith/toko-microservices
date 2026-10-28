@@ -1,11 +1,10 @@
 {
   "name": "gateway",
   "version": "1.0.0",
-  "description": "API Gateway sederhana - Lab 08",
+  "description": "API Gateway sederhana - Lab 08, dipakai di Lab 09",
   "main": "gateway.js",
   "scripts": {
-    "start": "node gateway.js",
-    "test-rate-limit": "node test-rate-limit.js"
+    "start": "node gateway.js"
   },
   "keywords": [],
   "author": "",

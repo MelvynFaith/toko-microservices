@@ -15,7 +15,7 @@ app.use(rateLimit({
   message: { error: 'Terlalu banyak request, coba lagi nanti' },
 }));
 
-// tantangan opsional: /service-b hanya bisa diakses dengan header X-API-Key yang benar
+// tantangan opsional lab 08: /order-service hanya bisa diakses dengan header X-API-Key yang benar
 const requireApiKey = (req, res, next) => {
   if (!process.env.API_KEY || req.get('X-API-Key') !== process.env.API_KEY) {
     return res.status(401).json({ error: 'Unauthorized' });
@@ -23,21 +23,21 @@ const requireApiKey = (req, res, next) => {
   next();
 };
 
-// routing: /service-a/* diteruskan ke service-a (product-service)
+// routing: /product-service/* diteruskan ke product-service (pemilik data produk & stok)
 app.use(createProxyMiddleware({
-  pathFilter: '/service-a',
-  target: process.env.SERVICE_A_URL || 'http://localhost:3000',
+  pathFilter: '/product-service',
+  target: process.env.PRODUCT_SERVICE_URL || 'http://localhost:3000',
   changeOrigin: true,
-  pathRewrite: { '^/service-a': '' },
+  pathRewrite: { '^/product-service': '' },
 }));
 
-// routing: /service-b/* diteruskan ke service-b (order-service), dilindungi API key
-app.use('/service-b', requireApiKey);
+// routing: /order-service/* diteruskan ke order-service (pemilik data pesanan), dilindungi API key
+app.use('/order-service', requireApiKey);
 app.use(createProxyMiddleware({
-  pathFilter: '/service-b',
-  target: process.env.SERVICE_B_URL || 'http://localhost:3001',
+  pathFilter: '/order-service',
+  target: process.env.ORDER_SERVICE_URL || 'http://localhost:3001',
   changeOrigin: true,
-  pathRewrite: { '^/service-b': '' },
+  pathRewrite: { '^/order-service': '' },
 }));
 
 app.use((req, res) => res.status(404).json({ error: 'Route tidak ditemukan' }));

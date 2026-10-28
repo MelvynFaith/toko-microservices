@@ -1,0 +1,270 @@
+{
+  "info": {
+    "name": "Lab 09 - Memecah Monolit menjadi Microservices (Melvyn)",
+    "description": "Semua request lewat satu alamat gateway: {{gateway}}. Isi variabel apiKey sama dengan API_KEY di gateway/.env. Folder \"Uji kegagalan\" dijalankan berurutan sambil mematikan dan menyalakan product-service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "apiKey",
+      "value": "isi-sesuai-gateway-env"
+    }
+  ],
+  "item": [
+    {
+      "name": "Alur normal",
+      "item": [
+        {
+          "name": "GET /product-service/products - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/product-service/products"
+          }
+        },
+        {
+          "name": "GET /product-service/products/1 - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/product-service/products/1"
+          }
+        },
+        {
+          "name": "POST /order-service/orders - 201 (stok produk 1 berkurang 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"qty\": 2\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "GET /order-service/orders - 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "POST /product-service/products/1/reserve - 200 (langsung ke product-service)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 1\n}"
+            },
+            "url": "{{gateway}}/product-service/products/1/reserve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Uji kegagalan (langkah 06) - jalankan berurutan",
+      "item": [
+        {
+          "name": "1. product-service MATI: POST /order-service/orders - 503",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"qty\": 2\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "2. product-service MATI: GET /order-service/orders - 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "3. product-service HIDUP lagi: POST /order-service/orders - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"qty\": 2\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Penanganan error",
+      "item": [
+        {
+          "name": "GET /order-service/orders tanpa X-API-Key - 401",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "POST order, produk tidak ada - 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 99,\n  \"qty\": 1\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "POST order, stok tidak cukup - 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"qty\": 999\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "POST order, qty tidak valid - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"qty\": 0\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Uji timeout (opsional) - butuh sleep 5 detik di reserve",
+      "item": [
+        {
+          "name": "C. POST /order-service/orders produk 2 qty 3 - 503 setelah ~2 detik",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 2,\n  \"qty\": 3\n}"
+            },
+            "url": "{{gateway}}/order-service/orders"
+          }
+        },
+        {
+          "name": "D/E. GET /product-service/products/2 - stok 25 lalu 22 (kirim 2x)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/product-service/products/2"
+          }
+        },
+        {
+          "name": "F. GET /order-service/orders - tidak ada pesanan produk 2",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": "{{gateway}}/order-service/orders"
+          }
+        }
+      ]
+    }
+  ]
+}

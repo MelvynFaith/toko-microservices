@@ -1,10 +1,10 @@
 {
-  "name": "service-a",
+  "name": "order-service",
   "version": "1.0.0",
-  "description": "product-service (service-a)",
-  "main": "index.js",
+  "description": "order-service - Lab 09 (memiliki data pesanan)",
+  "main": "order-service.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node order-service.js"
   },
   "keywords": [],
   "author": "",
