@@ -1,0 +1,16 @@
+{
+  "name": "notification-service",
+  "version": "1.0.0",
+  "description": "notification-service - Lab 10 (consumer event order.created)",
+  "main": "notification-service.js",
+  "scripts": {
+    "start": "node notification-service.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "amqplib": "^2.2.1"
+  }
+}

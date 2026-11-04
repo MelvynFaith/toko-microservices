@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="860" fill="#ffffff"/>
+
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#111827">Toko dengan komunikasi sinkron (HTTP) dan asinkron (RabbitMQ)</text>
+  <text x="40" y="76" font-size="15" fill="#4b5563">Biru = service · kuning = gateway · oranye = RabbitMQ (Lab 10) · hijau = data milik satu service · panah biru = HTTP, panah oranye = event</text>
+
+  <!-- client -->
+  <rect x="255" y="110" width="300" height="56" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+  <text x="405" y="144" font-size="17" font-weight="600" text-anchor="middle" fill="#111827">Klien (Postman / smoke-test.js)</text>
+  <line x1="405" y1="166" x2="405" y2="226" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="413" y="202" font-size="14" fill="#4b5563">HTTP · X-API-Key untuk /order-service</text>
+
+  <!-- gateway -->
+  <rect x="60" y="230" width="690" height="100" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="405" y="268" font-size="22" font-weight="700" text-anchor="middle" fill="#78350f">API Gateway · satu alamat publik (:8080)</text>
+  <text x="405" y="298" font-size="15" text-anchor="middle" fill="#92400e">routing berdasarkan path · rate limit (429) · cek X-API-Key (401)</text>
+
+  <!-- gateway to services -->
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="195" y1="330" x2="195" y2="410"/>
+    <line x1="615" y1="330" x2="615" y2="410"/>
+  </g>
+  <g font-size="14" fill="#4b5563">
+    <text x="203" y="376">/product-service/*</text>
+    <text x="623" y="376">/order-service/*</text>
+  </g>
+
+  <!-- services -->
+  <g text-anchor="middle">
+    <rect x="60" y="414" width="270" height="104" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="195" y="448" font-size="19" font-weight="700" fill="#1e3a8a">product-service</text>
+    <text x="195" y="472" font-size="14" fill="#1e40af">port 3000</text>
+    <text x="195" y="492" font-size="13" fill="#1e40af">GET /products · GET /products/:id</text>
+    <text x="195" y="508" font-size="13" fill="#1e40af">POST /products/:id/reserve</text>
+
+    <rect x="480" y="414" width="270" height="104" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="615" y="448" font-size="19" font-weight="700" fill="#1e3a8a">order-service</text>
+    <text x="615" y="472" font-size="14" fill="#1e40af">port 3001 · producer</text>
+    <text x="615" y="492" font-size="13" fill="#1e40af">GET /orders · POST /orders</text>
+  </g>
+
+  <!-- sync call (lab 09) -->
+  <line x1="480" y1="462" x2="332" y2="462" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrowBlue)"/>
+  <g font-size="13" text-anchor="middle" fill="#1e40af">
+    <text x="406" y="446" font-weight="600">HTTP reserve</text>
+    <text x="406" y="484">timeout 2 s</text>
+    <text x="406" y="500">gagal → 503</text>
+  </g>
+
+  <!-- data -->
+  <g stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="4 4">
+    <line x1="195" y1="518" x2="195" y2="570"/>
+    <line x1="615" y1="518" x2="615" y2="570"/>
+  </g>
+  <g text-anchor="middle">
+    <rect x="60" y="570" width="270" height="64" rx="10" fill="#ecfdf5" stroke="#059669"/>
+    <text x="195" y="598" font-size="17" font-weight="600" fill="#065f46">data: products</text>
+    <text x="195" y="620" font-size="13" fill="#065f46">stok hanya diubah product-service</text>
+
+    <rect x="480" y="570" width="270" height="64" rx="10" fill="#ecfdf5" stroke="#059669"/>
+    <text x="615" y="598" font-size="17" font-weight="600" fill="#065f46">data: orders</text>
+    <text x="615" y="620" font-size="13" fill="#065f46">salinan nama &amp; total saat transaksi</text>
+  </g>
+
+  <!-- RabbitMQ -->
+  <rect x="800" y="360" width="370" height="260" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="985" y="388" font-size="18" font-weight="700" text-anchor="middle" fill="#9a3412">RabbitMQ</text>
+  <text x="985" y="408" font-size="13" text-anchor="middle" fill="#9a3412">AMQP :5672 · dashboard :15672</text>
+
+  <!-- publish -->
+  <line x1="750" y1="462" x2="826" y2="462" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arrowOrange)"/>
+  <g font-size="13" text-anchor="middle" fill="#9a3412">
+    <text x="776" y="446" font-weight="600">publish</text>
+  </g>
+
+  <rect x="830" y="424" width="310" height="62" rx="10" fill="#fed7aa" stroke="#ea580c"/>
+  <text x="985" y="450" font-size="16" font-weight="600" text-anchor="middle" fill="#7c2d12">exchange: orders (fanout)</text>
+  <text x="985" y="470" font-size="13" text-anchor="middle" fill="#7c2d12">event order.created · durable · persistent</text>
+
+  <g stroke="#ea580c" stroke-width="2" marker-end="url(#arrowOrange)">
+    <line x1="902" y1="486" x2="902" y2="540"/>
+    <line x1="1067" y1="486" x2="1067" y2="540"/>
+  </g>
+
+  <rect x="830" y="544" width="145" height="56" rx="10" fill="#ffedd5" stroke="#ea580c"/>
+  <text x="902" y="568" font-size="14" font-weight="600" text-anchor="middle" fill="#7c2d12">notification-queue</text>
+  <text x="902" y="587" font-size="12" text-anchor="middle" fill="#7c2d12">durable</text>
+  <rect x="995" y="544" width="145" height="56" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-dasharray="6 4"/>
+  <text x="1067" y="568" font-size="14" font-weight="600" text-anchor="middle" fill="#7c2d12">audit-queue</text>
+  <text x="1067" y="587" font-size="12" text-anchor="middle" fill="#7c2d12">durable · opsional</text>
+
+  <!-- consume -->
+  <g stroke="#ea580c" stroke-width="2" marker-end="url(#arrowOrange)">
+    <line x1="902" y1="620" x2="902" y2="670"/>
+    <line x1="1067" y1="620" x2="1067" y2="670"/>
+  </g>
+  <text x="910" y="650" font-size="13" fill="#9a3412">consume + ack</text>
+  <text x="1075" y="650" font-size="13" fill="#9a3412">consume + ack</text>
+
+  <g text-anchor="middle">
+    <rect x="825" y="674" width="155" height="70" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="902" y="702" font-size="15" font-weight="700" fill="#1e3a8a">notification-service</text>
+    <text x="902" y="722" font-size="12" fill="#1e40af">consumer · kirim email</text>
+    <rect x="990" y="674" width="155" height="70" rx="10" fill="#f3f4f6" stroke="#9ca3af" stroke-dasharray="6 4"/>
+    <text x="1067" y="702" font-size="15" font-weight="600" fill="#111827">consumer kedua</text>
+    <text x="1067" y="722" font-size="12" fill="#4b5563">program sama · audit-queue</text>
+  </g>
+
+  <!-- rules -->
+  <rect x="60" y="770" width="1110" height="70" rx="10" fill="#f9fafb" stroke="#9ca3af"/>
+  <g font-size="14" fill="#374151">
+    <text x="80" y="794"><tspan font-weight="600">Sinkron (Lab 09):</tspan> order-service menunggu product-service untuk reserve stok; bila product-service mati, pemesanan gagal dengan 503.</text>
+    <text x="80" y="814"><tspan font-weight="600">Asinkron (Lab 10):</tspan> order-service hanya menerbitkan event lalu membalas 201; bila consumer mati, pesan menumpuk (Ready) dan diproses setelah pulih.</text>
+    <text x="80" y="834"><tspan font-weight="600">At-least-once:</tspan> pesan dapat terkirim dua kali bila consumer mati sebelum ack, jadi consumer harus idempotent.</text>
+  </g>
+</svg>
