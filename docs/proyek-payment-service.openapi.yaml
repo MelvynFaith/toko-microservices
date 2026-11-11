@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: Payment Service - Marketplace UMKM Lokal
+  version: 0.1.0
+  description: |
+    Rancangan dokumentasi Payment Service untuk proyek (penerapan lab 11).
+    Payment Service memiliki data transaksi pembayaran dan ID transaksi Midtrans.
+    Setelah webhook Midtrans terverifikasi, service ini menerbitkan event `payment.succeeded`
+    (lihat README, Penerapan ke Proyek Lab 10). Event tersebut tidak termasuk di dokumen ini
+    karena OpenAPI hanya menjelaskan HTTP.
+servers:
+  - url: http://localhost:3002
+tags:
+  - name: Payments
+paths:
+  /payments:
+    post:
+      tags: [Payments]
+      summary: Buat tagihan untuk satu pesanan
+      description: |
+        Dipanggil Order Service setelah pesanan dibuat dengan status `PENDING_PAYMENT`.
+        Payment Service membuat transaksi Snap di Midtrans dan menyimpan pembayaran berstatus `PENDING`.
+        Satu pesanan hanya boleh punya satu pembayaran aktif.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentRequest' }
+      responses:
+        '201':
+          description: Tagihan dibuat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '400':
+          description: Input tidak valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'orderId dan amount harus bilangan bulat > 0' }
+        '401':
+          description: Token tidak ada atau tidak valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Unauthorized }
+        '409':
+          description: Pesanan sudah punya pembayaran aktif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Pembayaran untuk pesanan ini sudah ada' }
+        '502':
+          description: Midtrans menolak atau tidak menjawab
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Gagal membuat transaksi di Midtrans, coba lagi nanti' }
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Terima notifikasi status pembayaran dari Midtrans
+      description: |
+        Dipanggil Midtrans, bukan oleh klien. Keaslian dicek lewat `signature_key`
+        = SHA512(order_id + status_code + gross_amount + ServerKey).
+        Jika `transaction_status` bernilai `settlement` atau `capture`, status pembayaran menjadi `PAID`
+        dan event `payment.succeeded` diterbitkan. Midtrans mengirim ulang notifikasi bila tidak menerima `200`,
+        jadi notifikasi yang sama dapat datang lebih dari sekali dan tetap dijawab `200`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MidtransNotification' }
+      responses:
+        '200':
+          description: Notifikasi diterima (termasuk notifikasi ulangan yang sudah pernah diproses)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received: { type: boolean, example: true }
+        '400':
+          description: Body notifikasi tidak lengkap
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Notifikasi tidak lengkap' }
+        '403':
+          description: signature_key tidak cocok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Signature tidak valid' }
+        '404':
+          description: Tidak ada pembayaran untuk order_id tersebut
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Pembayaran tidak ditemukan' }
+  /payments/{orderId}:
+    get:
+      tags: [Payments]
+      summary: Status pembayaran satu pesanan
+      description: Dipakai halaman pesanan pembeli dan oleh Order Service untuk pengecekan ulang.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: integer, minimum: 1 }
+          example: 2
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '401':
+          description: Token tidak ada atau tidak valid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Unauthorized }
+        '404':
+          description: Pesanan belum punya pembayaran
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Pembayaran tidak ditemukan' }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT dari Auth Service, diverifikasi dengan kunci publik dari GET /auth/jwks
+  schemas:
+    PaymentRequest:
+      type: object
+      required: [orderId, amount]
+      properties:
+        orderId: { type: integer, minimum: 1, example: 2 }
+        amount: { type: integer, minimum: 1, description: Total dalam rupiah, example: 900000 }
+    Payment:
+      type: object
+      properties:
+        paymentId: { type: string, example: pay-0021 }
+        orderId: { type: integer, example: 2 }
+        amount: { type: integer, example: 900000 }
+        status: { type: string, enum: [PENDING, PAID, FAILED, EXPIRED], example: PENDING }
+        midtransTransactionId: { type: string, nullable: true, example: null }
+        snapToken: { type: string, example: 66e4fa55-fdac-4ef9-91b5-733b97d1b862 }
+        redirectUrl: { type: string, format: uri, example: 'https://app.sandbox.midtrans.com/snap/v4/redirection/66e4fa55-fdac-4ef9-91b5-733b97d1b862' }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time, nullable: true, example: null }
+    MidtransNotification:
+      type: object
+      description: Sebagian field notifikasi HTTP Midtrans yang dipakai service ini
+      required: [order_id, status_code, gross_amount, signature_key, transaction_status]
+      properties:
+        order_id: { type: string, example: '2' }
+        transaction_id: { type: string, example: 9aed5972-5b6a-401e-894b-a32c91ed1a3a }
+        transaction_status: { type: string, enum: [pending, capture, settlement, deny, cancel, expire], example: settlement }
+        status_code: { type: string, example: '200' }
+        gross_amount: { type: string, example: '900000.00' }
+        payment_type: { type: string, example: bank_transfer }
+        signature_key: { type: string, example: 'a1b2c3...' }
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: Pembayaran tidak ditemukan }

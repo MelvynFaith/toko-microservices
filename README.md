@@ -1,4 +1,4 @@
-# Toko Microservices - Lab 09 dan Lab 10
+# Toko Microservices - Lab 09, Lab 10, dan Lab 11
 
 **Nama:** Efraim Melvyn Rafelino Lahai
 **NIM:** 5803024009
@@ -8,6 +8,8 @@
 **Lab 09:** aplikasi toko monolit kecil (produk + pesanan) dipecah menjadi dua service dengan data masing-masing, dihubungkan lewat HTTP dengan timeout dan penanganan error, lalu dipasang di belakang API gateway dari Lab 08. Pemetaan ke proyek ada di [Penerapan ke Proyek (Lab 09)](#penerapan-ke-proyek-lab-09).
 
 **Lab 10:** order-service menerbitkan event `order.created` ke RabbitMQ dan notification-service mengonsumsinya, sehingga komunikasi yang tidak harus selesai saat itu juga berjalan asinkron. Lihat [Lab 10 - Komunikasi via Message Queue](#lab-10---komunikasi-antar-service-via-message-queue). Kondisi akhir Lab 09 ditandai dengan tag `lab-09`.
+
+**Lab 11:** product-service dan order-service menghasilkan spesifikasi OpenAPI dari anotasi `@openapi` di kodenya (code-first), dan gateway menggabungkan keduanya menjadi satu Swagger UI di **http://localhost:8080/docs**. Lihat [Lab 11 - Dokumentasi API Otomatis](#lab-11---dokumentasi-api-otomatis-openapiswagger).
 
 ## Arsitektur
 
@@ -50,9 +52,11 @@ Aturan utama: order-service tidak punya data produk. Jika butuh stok atau harga,
 ├── notification-service/    # consumer event order.created (Lab 10)
 │   └── notification-service.js
 ├── smoke-test.js            # uji end-to-end lewat gateway
+├── openapi.json             # spesifikasi gabungan dari gateway :8080/openapi.json (Lab 11)
 ├── postman/                 # koleksi Postman
 └── docs/
-    └── arsitektur-lab10.png # diagram arsitektur (sumber: arsitektur-lab10.svg)
+    ├── arsitektur-lab10.png # diagram arsitektur (sumber: arsitektur-lab10.svg)
+    └── proyek-payment-service.openapi.yaml   # dokumentasi Payment Service proyek (Lab 11)
 ```
 
 ## Cara Menjalankan
@@ -85,7 +89,33 @@ cd order-service && node order-service.js                 # port 3001
 cd gateway && node gateway.js                             # port 8080
 ```
 
-Alamat broker dibaca dari variabel lingkungan `AMQP_URL` (bawaan `amqp://localhost`); tidak ada kredensial broker di repository.
+Alamat broker dibaca dari variabel lingkungan `AMQP_URL` (bawaan `amqp://localhost`); tidak ada kredensial broker di repository. RabbitMQ dan notification-service tidak wajib untuk Lab 11; tanpa RabbitMQ, order-service hanya mencetak peringatan di log dan pesanan tetap dibuat.
+
+Alamat dokumentasi (Lab 11):
+
+| Alamat | Isi |
+|---|---|
+| http://localhost:8080/docs | Swagger UI gabungan lewat gateway (dipakai untuk Try it out) |
+| http://localhost:8080/openapi.json | Spesifikasi gabungan, dibuat ulang setiap diminta |
+| http://localhost:3000/docs, http://localhost:3000/openapi.json | Dokumentasi product-service saja |
+| http://localhost:3001/docs, http://localhost:3001/openapi.json | Dokumentasi order-service saja |
+
+Endpoint `/order-service/*` di gateway wajib header `X-API-Key`. Di `:8080/docs`, klik **Authorize** dan isi nilai `API_KEY` dari `gateway/.env` sebelum memakai Try it out.
+
+### Variabel environment
+
+| Variabel | Dipakai oleh | Bawaan | Fungsi |
+|---|---|---|---|
+| `PORT` | semua service HTTP | `3000` / `3001` / `8080` | Port service |
+| `PRODUCT_SERVICE_URL` | gateway, order-service | `http://localhost:3000` | Alamat product-service |
+| `ORDER_SERVICE_URL` | gateway | `http://localhost:3001` | Alamat order-service |
+| `API_KEY` | gateway (dan `smoke-test.js`) | tidak ada | Nilai header `X-API-Key` untuk `/order-service/*`; tanpa nilai ini semua request ke order-service ditolak `401` |
+| `PRODUCT_DOC_URL` | gateway | `http://localhost:3000/openapi.json` | Sumber spesifikasi product-service untuk dokumentasi gabungan |
+| `ORDER_DOC_URL` | gateway | `http://localhost:3001/openapi.json` | Sumber spesifikasi order-service untuk dokumentasi gabungan |
+| `AMQP_URL` | order-service, notification-service | `amqp://localhost` | Alamat RabbitMQ (Lab 10) |
+| `BASE_URL` | `smoke-test.js` | `http://localhost:8080` | Alamat gateway yang diuji |
+
+Gateway membaca variabelnya dari `gateway/.env` (contoh di `gateway/.env.example`); service lain membaca dari environment shell.
 
 Uji end-to-end. Skrip mengirim header `X-API-Key` dari variabel lingkungan `API_KEY`:
 
@@ -309,3 +339,65 @@ Alasan interaksi ini cocok dibuat asinkron:
 ## Refleksi (Lab 10)
 
 Jika RabbitMQ sedang mati saat order dibuat, `publishOrderCreated` hanya mencetak peringatan dan mengembalikan `false`, sementara order tetap tersimpan dan klien tetap menerima `201`; pada uji, order #15 tersimpan tetapi event-nya tidak pernah sampai ke consumer, sehingga data order-service dan efek di service lain (email tidak terkirim) tidak konsisten dan tidak ada yang mengirim ulang. Perbaikannya antara lain menyimpan event di tabel outbox dalam transaksi yang sama dengan order lalu mengirimkannya ulang sampai broker menerima, atau menggagalkan order bila event tersebut wajib terkirim. Agar consumer idempotent secara benar, setiap event memakai `messageId` yang stabil dan unik dari producer, dan consumer mencatat `messageId` yang sudah diproses di penyimpanan yang tahan restart seperti tabel database dengan unique constraint, bukan `Set` di memori yang hilang saat proses mati seperti pada uji `--crash` ketika email terkirim dua kali. Pengecekan, efek samping, dan pencatatan itu sebaiknya satu transaksi, dan `ack` dikirim hanya sesudah transaksi berhasil, atau efeknya dibuat idempotent sendiri seperti mengatur status menjadi `PAID`. Panggilan sinkron seperti di lab 09 tetap lebih tepat ketika pemanggil membutuhkan jawabannya sekarang untuk menentukan langkah berikutnya, misalnya `reserve` stok yang hasilnya (`201`, `404`, atau `409`) menentukan balasan ke klien, dan pada permintaan membaca data.
+
+## Lab 11 - Dokumentasi API Otomatis (OpenAPI/Swagger)
+
+Pendekatan code-first: anotasi `@openapi` (YAML di dalam komentar) ditulis di file yang sama dengan route-nya, lalu `swagger-jsdoc` membacanya (`apis: [__filename]`) dan `swagger-ui-express` menyajikannya. Setiap service menyajikan `/openapi.json` dan `/docs` miliknya sendiri. Gateway tidak menyimpan salinan; setiap kali `/openapi.json` diminta, gateway mengambil spesifikasi kedua service, menambahkan prefix `/product-service` dan `/order-service` pada path, menggabungkan `components.schemas`, dan memakai `servers: [{ url: '/' }]` supaya Try it out memanggil gateway.
+
+Rute `/docs` dan `/openapi.json` di gateway dipasang sebelum rate limit dan proxy. Jika salah satu service mati, gateway mencetak `dokumentasi gagal diambil dari <url>` dan dokumentasi gabungan hanya berisi service yang menyala.
+
+Tambahan dari gateway pada spesifikasi gabungan. Respons berikut dibuat gateway sendiri, jadi tidak mungkin ada di spesifikasi service:
+- `securitySchemes.ApiKeyAuth` (header `X-API-Key`) dan `security` pada semua path `/order-service/*`, sehingga Swagger UI menampilkan tombol **Authorize** dan mengirim header itu saat Try it out.
+- Respons `401` pada path `/order-service/*` (API key tidak ada atau salah) dan `429` pada semua path (rate limit 20 request per 10 detik).
+
+[openapi.json](openapi.json) adalah hasil `GET http://localhost:8080/openapi.json` saat kedua service menyala: 4 path, 5 skema. Divalidasi dengan `@apidevtools/swagger-parser` tanpa error; untuk tugas juga ditempel di editor.swagger.io.
+
+### Uji dari dokumentasi (langkah 04)
+
+Dijalankan lewat `:8080/docs` (Try it out, setelah Authorize) dan dicek ulang dengan curl ke gateway:
+
+| Request | Status | Body | Terdokumentasi |
+|---|---|---|---|
+| `POST /order-service/orders` `{"productId":1,"qty":2}` | `201` | `{"id":1,"productId":1,"productName":"Keyboard Mekanik","qty":2,"total":900000,...}` | ya |
+| `GET /product-service/products/1` sesudahnya | `200` | `"stock":8` (semula 10) | ya |
+| `POST /order-service/orders` `{"productId":1,"qty":999}` | `409` | `{"error":"Stok tidak cukup"}` | ya |
+| `POST /order-service/orders` `{"productId":99,"qty":1}` | `404` | `{"error":"Produk tidak ditemukan"}` | ya |
+| `POST /order-service/orders` `{"productId":1,"qty":0}` | `400` | `{"error":"productId dan qty harus bilangan bulat > 0"}` | ya |
+| `POST /order-service/orders`, product-service dimatikan | `503` | `{"error":"product-service tidak tersedia, coba lagi nanti"}` | ya |
+| `GET /order-service/orders` tanpa `X-API-Key` | `401` | `{"error":"Unauthorized"}` | ya, ditambahkan gateway |
+| `GET /product-service/products` ke-21 dalam 10 detik | `429` | `{"error":"Terlalu banyak request, coba lagi nanti"}` | ya, ditambahkan gateway |
+
+Celah dokumentasi yang ditemukan:
+- **`401` dan `429` tidak ada di spesifikasi service.** Kedua status dibuat gateway, bukan service. Sebelum ditambahkan di `buildSpec`, status ini muncul saat Try it out tetapi tidak ada di daftar respons. Sekarang sudah didokumentasikan.
+- **`504` saat service tujuan mati.** `GET /product-service/products` ketika product-service mati dijawab proxy gateway dengan `504` dan body teks biasa `Error occurred while trying to proxy: localhost:8080/products`, bukan JSON. Status ini belum didokumentasikan; perbaikannya adalah handler error proxy yang membalas JSON, lalu `504` ditambahkan di gateway seperti `429`.
+- **Nama skema `Error` bentrok.** Kedua service memakai nama `Error`, dan penggabungan dengan `Object.assign` menyimpan milik order-service. Akibatnya contoh respons `404` di `GET /product-service/products/{id}` pada `:8080/docs` tertulis `Stok tidak cukup`. Bentuknya sama, hanya contohnya keliru. Perbaikannya adalah nama skema yang unik per service (mis. `ProductError`, `OrderError`) atau gateway memberi prefix nama skema saat menggabungkan.
+
+### Drift (langkah 05)
+
+1. Field `category: 'Periferal'` ditambahkan pada ketiga produk di array `products` tanpa mengubah anotasi.
+2. `GET /product-service/products` lewat Try it out mengembalikan `category`, tetapi skema `Product` dan contoh respons di `/docs` tidak memuatnya. Dokumentasi menjanjikan bentuk data yang sudah tidak benar.
+3. Perbaikan: `category: { type: string, example: Periferal }` ditambahkan pada skema `Product` di anotasi product-service. Setelah restart dan muat ulang `/docs`, skema dan contoh memuat `category`, dan gateway ikut benar tanpa diubah karena mengambil spesifikasi saat diminta.
+
+Kode sekarang berada pada kondisi sesudah diperbaiki. Untuk mengulang kondisi sebelum diperbaiki (screenshot), hapus sementara baris `category` di anotasi skema `Product`, lalu restart product-service.
+
+Code-first mengurangi drift karena anotasi berada di file yang sama dengan route, ikut ter-commit dan ter-review bersama kodenya, dan gateway selalu membaca versi terbaru. Risikonya tidak hilang karena anotasi tetap teks yang ditulis tangan: `swagger-jsdoc` tidak memeriksa apakah objek yang benar-benar dikirim `res.json()` sama dengan skemanya, jadi kode dapat berubah tanpa anotasi ikut berubah, seperti pada langkah ini.
+
+### Impor ke Postman (langkah 06)
+
+Postman: **Import**, pilih [openapi.json](openapi.json). Koleksi dibuat berisi seluruh endpoint tanpa membuat request satu per satu. Untuk request `/order-service/*`, isi API key pada tab Authorization (koleksi mengimpor skema `ApiKeyAuth`) dengan nilai `API_KEY` dari `gateway/.env`, dan isi variabel `baseUrl` dengan `http://localhost:8080` karena `servers` di spesifikasi gabungan bernilai `/`.
+
+## Penerapan ke Proyek (Lab 11)
+
+Service yang menjadi tanggung jawab saya di proyek Marketplace UMKM Lokal adalah **Payment Service**. Dokumentasinya ada di [docs/proyek-payment-service.openapi.yaml](docs/proyek-payment-service.openapi.yaml) (lolos validasi OpenAPI 3.0.3), berisi tiga endpoint lengkap dengan skema permintaan, skema respons, dan kode error:
+
+| Method | Path | Dipanggil oleh | Respons |
+|---|---|---|---|
+| POST | `/payments` | Order Service, setelah pesanan dibuat | `201`, `400`, `401`, `409` (pesanan sudah punya pembayaran aktif), `502` (Midtrans gagal) |
+| POST | `/payments/webhook` | Midtrans | `200` (termasuk notifikasi ulangan), `400`, `403` (`signature_key` tidak cocok), `404` |
+| GET | `/payments/{orderId}` | pembeli dan Order Service | `200`, `401`, `404` |
+
+Skema yang dipakai: `PaymentRequest`, `Payment` (status `PENDING`, `PAID`, `FAILED`, `EXPIRED`), `MidtransNotification`, dan `Error`. Di proyek, isi file ini dipindahkan menjadi anotasi `@openapi` di kode Payment Service dengan pola yang sama seperti lab ini.
+
+## Refleksi (Lab 11)
+
+Dibanding contract-first di lab 03, code-first lebih cepat untuk service yang sudah berjalan dan dokumentasinya berada di samping kode sehingga lebih jarang tertinggal, tetapi kontrak baru ada setelah kode ditulis sehingga anggota lain tidak bisa mulai lebih dulu dengan mock, dan rancangan API cenderung mengikuti implementasi, bukan kebutuhan pemakainya. Drift tetap bisa terjadi karena anotasi tidak dicek terhadap respons nyata, seperti field `category` yang muncul di respons tetapi tidak di skema. Dalam tim, drift dicegah dengan menjadikan perubahan anotasi bagian wajib dari setiap pull request yang mengubah route atau bentuk data, dan dengan uji kontrak otomatis di CI, misalnya koleksi hasil impor `openapi.json` yang memvalidasi setiap respons terhadap skemanya, sehingga build gagal ketika kode dan dokumentasi tidak sama. Event `order.created` dari lab 10 tidak muncul di OpenAPI karena OpenAPI hanya menjelaskan request dan response HTTP; event didokumentasikan dengan AsyncAPI, yang menjelaskan channel (exchange `orders`, tipe fanout), operasi publish oleh order-service dan subscribe oleh notification-service, serta skema pesan `{ type, data }` dan header `messageId`. Skema `Order` dapat dipakai bersama oleh dokumen OpenAPI dan AsyncAPI supaya isi `data` pada event tidak berbeda dari respons `POST /orders`.
