@@ -1,6 +1,7 @@
 const express = require('express');
 const app = express();
 app.use(express.json());
+require('./observability')(app, 'product-service');   // lab 12: /health, /metrics, log JSON
 
 // dokumentasi code-first (lab 11): spesifikasi dibuat dari anotasi @openapi di file ini
 const swaggerJsdoc = require('swagger-jsdoc');

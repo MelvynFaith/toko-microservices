@@ -6,6 +6,21 @@ const { rateLimit } = require('express-rate-limit');
 const app = express();
 app.set('trust proxy', 1); // diperlukan saat di-deploy di balik proxy (mis. Render)
 
+// lab 12: ID permintaan dibuat di gateway lalu diteruskan proxy ke service (header x-request-id),
+// dan /health dijawab sendiri. Keduanya sebelum rate limit dan proxy.
+const crypto = require('crypto');
+app.get('/health', (req, res) => res.json({ status: 'ok', service: 'gateway' }));
+app.use((req, res, next) => {
+  const id = req.headers['x-request-id'] || crypto.randomUUID();
+  req.headers['x-request-id'] = id;
+  res.setHeader('X-Request-Id', id);
+  const t0 = process.hrtime.bigint();
+  res.on('finish', () => console.log(JSON.stringify({ time: new Date().toISOString(), service: 'gateway', id,
+    method: req.method, path: req.originalUrl, status: res.statusCode,
+    ms: Math.round(Number(process.hrtime.bigint() - t0) / 1e6) })));
+  next();
+});
+
 // lab 11: dokumentasi gabungan. Ditaruh sebelum rate limit dan proxy supaya /docs dan /openapi.json
 // ditangani gateway sendiri, dan file statis Swagger UI tidak menghabiskan jatah rate limit.
 const swaggerUi = require('swagger-ui-express');

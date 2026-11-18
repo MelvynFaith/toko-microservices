@@ -1,0 +1,11 @@
+{
+  "name": "toko-microservices",
+  "version": "1.0.0",
+  "description": "Toko microservices - pengujian otomatis dan monitoring (Lab 12)",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/api.test.js",
+    "monitor": "node monitor.js"
+  },
+  "license": "ISC"
+}
