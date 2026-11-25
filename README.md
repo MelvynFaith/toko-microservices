@@ -1,4 +1,4 @@
-# Toko Microservices - Lab 09 sampai Lab 12
+# Toko Microservices - Lab 09 sampai Lab 13
 
 **Nama:** Efraim Melvyn Rafelino Lahai
 **NIM:** 5803024009
@@ -12,6 +12,8 @@
 **Lab 11:** product-service dan order-service menghasilkan spesifikasi OpenAPI dari anotasi `@openapi` di kodenya (code-first), dan gateway menggabungkan keduanya menjadi satu Swagger UI di **http://localhost:8080/docs**. Lihat [Lab 11 - Dokumentasi API Otomatis](#lab-11---dokumentasi-api-otomatis-openapiswagger).
 
 **Lab 12:** pengujian otomatis (`npm test`), `/health` dan `/metrics` serta log JSON dengan `X-Request-Id` yang terlacak lintas gateway dan kedua service, skrip `monitor.js`, dan workflow GitHub Actions. Lihat [Lab 12 - Automated Testing & Monitoring](#lab-12---automated-testing--monitoring-api).
+
+**Lab 13:** setiap service dikemas dalam container dan seluruh sistem (gateway, dua service, RabbitMQ, consumer) dijalankan dengan satu perintah, `docker compose up --build`. Lihat [Menjalankan dengan Docker Compose](#menjalankan-dengan-docker-compose-lab-13).
 
 ## Arsitektur
 
@@ -58,7 +60,10 @@ Aturan utama: order-service tidak punya data produk. Jika butuh stok atau harga,
 ├── package.json             # skrip npm test dan npm run monitor (Lab 12)
 ├── tests/api.test.js        # test otomatis lewat gateway (Lab 12)
 ├── monitor.js               # pemantau /health tiap 5 detik (Lab 12)
-├── .github/workflows/ci.yml # CI: nyalakan 3 service lalu npm test (Lab 12)
+├── .github/workflows/ci.yml # CI: build stack Compose lalu npm test (Lab 12, dipakai ulang di Lab 13)
+├── docker-compose.yml       # seluruh sistem dalam satu file (Lab 13)
+├── .env.example             # contoh .env untuk Compose: API_KEY (Lab 13)
+├── */Dockerfile, */.dockerignore   # image tiap service (Lab 13)
 ├── postman/                 # koleksi Postman
 └── docs/
     ├── arsitektur-lab10.png # diagram arsitektur (sumber: arsitektur-lab10.svg)
@@ -522,3 +527,83 @@ Payment Service juga memerlukan `/health` yang memeriksa koneksi database milikn
 ## Refleksi (Lab 12)
 
 Test saya tidak akan menangkap hal yang tidak pernah diperiksanya: field yang tidak diperiksa bentuknya (misalnya `category` pada Lab 11 muncul tanpa ada test yang gagal), kinerja dan perilaku di bawah beban, kegagalan di luar yang saya bayangkan seperti konsistensi stok saat timeout (stok berkurang 3 tanpa pesanan pada uji Lab 09), dan event `order.created` karena test hanya melihat respons HTTP. ID permintaan penting pada microservices karena satu transaksi pengguna menghasilkan baris log di banyak proses; tanpa id yang sama, tidak ada cara memastikan baris di order-service dan product-service berasal dari pesanan yang sama, terutama ketika banyak permintaan berjalan bersamaan. Log yang hanya tampil di terminal hilang saat terminal ditutup atau proses restart, terpisah per mesin, tidak dapat dicari lintas service, dan tidak dapat memberi peringatan; karena itu log perlu dikirim ke penyimpanan terpusat (sesuai prinsip log sebagai aliran peristiwa di The Twelve-Factor App). Jika `/health` selalu menjawab "ok" tanpa memeriksa dependensi, monitor dan penyeimbang beban menganggap service sehat padahal tidak dapat bekerja, dan itu persis terlihat di lab ini: saat product-service mati, order-service tetap `UP` padahal setiap order dibalas `503`; sebaliknya pemeriksaan dependensi yang terlalu ketat dapat membuat satu service yang mati menandai semua service lain tidak sehat. Satu hal yang lulus di laptop tetapi gagal di CI adalah `401` pada semua test order: di laptop `API_KEY` dibaca dari `gateway/.env`, sedangkan file itu ada di `.gitignore` sehingga tidak ikut ke mesin CI, dan gateway menolak semua request ke `/order-service` kecuali `API_KEY` diatur lewat `env` pada workflow. Contoh lain adalah nama file dengan huruf besar-kecil berbeda yang diterima Windows tetapi tidak oleh Linux di GitHub Actions.
+
+## Menjalankan dengan Docker Compose (Lab 13)
+
+Prasyarat: Docker Desktop yang sedang berjalan (Compose v2). Hentikan service yang dijalankan manual di terminal dan container `rabbit` dari Lab 10 (`docker rm -f rabbit`) agar port 8080 dan 15672 tidak bentrok.
+
+```powershell
+copy .env.example .env          # lalu isi API_KEY di .env (file ini tidak masuk git)
+docker compose up --build       # atau: docker compose up -d --build --wait
+```
+
+Compose membaca `API_KEY` dari file `.env` di akar repository atau dari environment shell, dan menolak start bila kosong. Nilai ini diteruskan ke gateway.
+
+| Alamat | Isi |
+|---|---|
+| http://localhost:8080 | Gateway, satu-satunya pintu masuk ke product-service dan order-service |
+| http://localhost:8080/docs | Dokumentasi gabungan Lab 11 |
+| http://localhost:15672 | Dashboard RabbitMQ (`guest` / `guest`) |
+
+Port 3000 dan 3001 tidak dibuka ke host; service hanya terjangkau di jaringan Compose.
+
+Menjalankan test (PowerShell, dari akar repository; test yang sama dengan Lab 12, tanpa diubah):
+
+```powershell
+$env:API_KEY="<sama dengan API_KEY di .env>"
+npm test
+```
+
+Perintah lain: `docker compose ps` (status dan health), `docker compose logs order-service product-service notification-service`, `docker compose down` (mematikan; tambahkan `-v` untuk menghapus volume, saat ini tidak ada).
+
+### Isi konfigurasi
+
+- Satu `Dockerfile` per service (`node:22-alpine`, `npm ci --omit=dev` sebelum `COPY . .` agar lapisan dependensi di-cache, `USER node`). Notification-service tanpa `EXPOSE` karena hanya consumer. `.dockerignore` mengecualikan `node_modules`, `.git`, `npm-debug.log`, dan `.env`.
+- Alamat antar service memakai nama service di jaringan Compose: `PRODUCT_SERVICE_URL=http://product-service:3000`, `ORDER_SERVICE_URL=http://order-service:3001`, `AMQP_URL=amqp://rabbitmq`. Gateway, order-service, dan notification-service sudah membacanya dari environment sejak lab sebelumnya, dan nilai bawaan `localhost` dipertahankan sehingga semuanya tetap dapat dijalankan manual.
+- `depends_on` dengan `condition: service_healthy` mengatur urutan start berdasarkan `/health` (RabbitMQ memakai `rabbitmq-diagnostics ping`): product-service dan RabbitMQ, lalu order-service dan notification-service, lalu gateway.
+- Hanya gateway (`8080`) dan dashboard RabbitMQ (`15672`) yang punya `ports`.
+
+### Hasil pengujian
+
+`docker compose up -d --build --wait` menghasilkan semua service sehat (notification-service tidak punya healthcheck, hanya `Up`):
+
+```text
+gateway                Up (healthy)    0.0.0.0:8080->8080/tcp
+notification-service   Up
+order-service          Up (healthy)    3001/tcp
+product-service        Up (healthy)    3000/tcp
+rabbitmq               Up (healthy)    0.0.0.0:15672->15672/tcp
+```
+
+- `npm test` terhadap stack: `pass 10`, `fail 0`, tanpa mengubah test.
+- Satu `POST /order-service/orders` terlacak dengan id yang sama di log gateway, order-service, dan product-service (`docker compose logs`), disusul baris `[notification-queue] email terkirim: pesanan #...` dari notification-service.
+- `curl localhost:3000/health` dari host ditolak (port tidak dibuka).
+
+Latihan kegagalan:
+
+```text
+docker compose stop product-service
+POST /order-service/orders  -> 503 {"error":"product-service tidak tersedia, coba lagi nanti"}
+docker compose ps           -> gateway dan order-service tetap "healthy"; product-service tidak tampil (sudah berhenti)
+
+docker compose start product-service   (tunggu "healthy")
+POST /order-service/orders  -> 201 {"id":4,"productId":1,...}
+```
+
+Gateway dan order-service tetap `healthy` walau product-service mati, karena `/health` mereka hanya memeriksa prosesnya sendiri (lihat refleksi Lab 12 bagian c).
+
+Perubahan kode tidak langsung terlihat: teks pesan error order-service diubah sementara; `docker compose up -d` tanpa `--build` tetap menjawab teks lama, sedangkan `docker compose up -d --build order-service` menjawab teks baru. Container berisi salinan kode saat build, bukan folder lokal. Perubahan itu sudah dikembalikan.
+
+Data hilang saat container dibuat ulang: setelah satu order (`orders=1`, stok produk 1 = 8), `docker compose down` lalu `docker compose up -d` mengembalikan `orders=0` dan stok `10`.
+
+### CI
+
+`.github/workflows/ci.yml` kini menjalankan `docker compose up -d --build --wait`, `npm test`, mencetak `docker compose logs`, lalu `docker compose down -v`. `API_KEY: ci-test-key` diisi di level job (nilai CI saja, bukan rahasia) dan dibaca Compose untuk gateway serta oleh test.
+
+## Penerapan ke Proyek (Lab 13)
+
+Rancangan untuk Payment Service di proyek Marketplace UMKM Lokal: `payment-service/Dockerfile` dengan pola yang sama (port aplikasinya diganti) dan satu entri di `docker-compose.yml` sistem proyek: `build: ./payment-service`, `healthcheck` ke `/health`, `depends_on` ke database dan RabbitMQ dengan `service_healthy`, alamat database dan broker lewat environment, dan tanpa `ports` karena hanya gateway yang dibuka ke host. Kunci Midtrans dan kredensial database diberikan lewat `.env` yang tidak masuk git, bukan ditulis di compose.
+
+## Refleksi (Lab 13)
+
+Order-service memanggil `http://product-service:3000` karena di dalam container `localhost` berarti container itu sendiri, tempat tidak ada product-service; nama `product-service` diterjemahkan ke alamat IP container oleh server DNS bawaan Docker pada jaringan Compose, yang mendaftarkan setiap service dengan namanya, sehingga alamat tetap benar walau IP berubah saat container dibuat ulang. Container bersifat sementara: data di memori, dan juga di filesystem container, hilang saat container dibuat ulang, seperti terlihat saat `docker compose down` mengembalikan `orders=0` dan stok `10`. Sistem nyata membutuhkan penyimpanan di luar container, yaitu database terkelola seperti Neon atau minimal volume yang dipasang ke container, sehingga data bertahan melewati deploy ulang dan crash. Kredensial bawaan seperti `guest/guest` RabbitMQ di `docker-compose.yml` yang masuk repository dapat dibaca siapa pun yang punya akses repository dan sering terbawa ke lingkungan lain, serta tetap ada di riwayat git walau kemudian dihapus; di lab ini aman karena broker tidak dibuka ke host dan hanya dipakai lokal, tetapi di produksi rahasia diberikan lewat environment variable atau secret manager milik platform (bukan di file yang di-commit), diganti dengan kredensial unik per lingkungan, dan dapat dirotasi tanpa mengubah kode.
