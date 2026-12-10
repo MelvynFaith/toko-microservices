@@ -1,7 +1,5 @@
 # Toko Microservices - Lab 09 sampai Lab 13
 
-**Nama:** Efraim Melvyn Rafelino Lahai
-**NIM:** 5803024009
 **Proyek:** Marketplace UMKM Lokal
 **Jenis tugas:** Individu
 
